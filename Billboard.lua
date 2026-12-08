@@ -2,58 +2,79 @@
 -- The game generates one for each map object (which represent trainers, cut trees, etc), and the billboards are what actually gets fed into the graphics pipeline. 
 -- They are tracked via linked list format. The size of a single billboard is 0xC4 (=196) bytes.
 -- https://github.com/pret/pokeplatinum/blob/main/include/billboard.h
+-- https://github.com/ntrtwl/NitroSystem/blob/main/include/nnsys/g3d/kernel.h
 
-local Pos = require("LuaDS.Pos")
-local OrderedTable = require("LuaDS.OrderedTable")
-local Mirror = require("LuaDS.Mirror")
+local Mirror = require("LuaDS.Mirror").Mirror
+local T = require("LuaDS.Primitives")
+local u8, u16, u32, s8, s16, s32, Fx32, bool, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.Fx32, T.bool, T._array, T._bits, T._union
+local ptr = u32
+local int = s32
 
-local Billboard = Mirror:extend(OrderedTable:new(
-    "pos",           {0x00, Pos}, -- size = 0x0C
-    "scale",         {0x0C, Pos}, -- size = 0x0C
-    "MtxFx33",       {0x18, 4},
-    "callbackParam", {0x1C, 4},
-    "callback",      {0x20, 4},
-    "draw",          {0x24, 1},
-    "list",          {0x28, 4},
-    "anims",         {0x2C, 4},
-    -- skipping renderObj
-    "modelSet",      {0x84, 4},
-    "model",         {0x88, 4},
-    "texture",       {0x8C, 4},
-    "animTexture",   {0x90, 4},
-    "texKey",        {0x94, 4},
-    "tex4x4Key",     {0x98, 4},
-    "plttKey",       {0x9C, 4},
-    -- skipping gfxSequence and vramTransfer
-    "state",         {0xB4, 1},
-    "animNum",       {0xB6, 2},
-    "frameNum",      {0xB8, 4},
-    "next",          {0xBC, 4},
-    "prev",          {0xC0, 4}
-))
+local NNSG3dRenderObj = require("LuaDS.NitroSystem").NNSG3dRenderObj
+local VecFx32 = require("LuaDS.VecFx32").VecFx32
 
-local BillboardList = Mirror:extend(OrderedTable:new(
-    "active",                    {0x00, 1},
-    "draw",                      {0x01, 1},
-    "unused",                    {0x02, 1},
-    "redraw",                    {0x03, 1},
-    "billboards",                {0x04, 4},
-    "capacity",                  {0x08, 4},
-    "sentinelData",              {0x0C, Billboard},
-    "freeBillboards",            {Billboard.SIZE + 0x0C, 4},
-    "freeBillboardHead",         {Billboard.SIZE + 0x10, 4},
-    "allocator",                 {Billboard.SIZE + 0x14, 4},
-    "BillboardListVRAMTransfer", {Billboard.SIZE + 0x18, 4}
-))
+
+local BillboardGfxSequence = Mirror:struct({
+    ptr, "startFrame",
+    ptr, "textureIdx",
+    ptr, "plttIdx",
+    u32, "seqCount",
+})
+
+local Billboard = Mirror:struct({
+    VecFx32, "pos",
+    VecFx32, "scale",
+    ptr, "rotMatrix",
+    ptr, "callbackParam",
+    ptr, "callback",
+    u8, "draw",
+    ptr, "list",
+    ptr, "anims",
+    NNSG3dRenderObj, "renderObj",
+    ptr, "modelSet",
+    ptr, "model",
+    ptr, "texture",
+    ptr, "animTexture",
+    u32, "texKey",
+    u32, "tex4x4Key",
+    u32, "plttKey",
+    BillboardGfxSequence, "gfxSequence",
+    ptr, "vramTransfer",
+    u8, "state",
+    u16, "animNum",
+    Fx32, "frameNum",
+    ptr, "next",
+    ptr, "prev",
+})
+
+local BillboardList = Mirror:struct({
+    u8, "active",
+    u8, "draw",
+    u8, "unused",
+    u8, "redraw",
+    u32, "billboards",
+    u32, "capacity",
+    Billboard, "sentinelData",
+    ptr, "freeBillboards",
+    int, "freeBillboardHead",
+    ptr, "allocator",
+    ptr, "BillboardListVRAMTransfer",
+})
 BillboardList.cache = {}
 
-
+function BillboardList.clear_cache()
+    BillboardList.cache = {}
+end
 
 local function get_next_or_prev(billboard, which) -- Intentionally not attached to Billboard so it can be "private"
-    local memnode = billboard.node and billboard.node:offset(billboard:offset_of(which)):follow()
-    local addr = (memnode and memnode:get_address()) or billboard[which]
-    if not addr then
-        return false
+    local memnode = billboard._node and billboard._node:offset(billboard:offset_of(which)):follow()
+    local addr = billboard[which]
+    if billboard._node then
+        memnode = billboard._node:offset(billboard:offset_of(which)):follow()
+        addr = memnode:get_address()
+        if not addr then
+            return false
+        end
     end
 
     if BillboardList.cache[addr] then

@@ -1,28 +1,35 @@
-local Mirror = include("LuaDS.Mirror")
-local OrderedTable = include("LuaDS.OrderedTable")
+local Mirror = require("LuaDS.Mirror").Mirror
+local T = require("LuaDS.Primitives")
+local u8, u16, u32, s8, s16, s32, bool, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.bool, T._array, T._bits, T._union
+local ptr = u32
+local int = s32
 
-local EasyChatSentence = Mirror:extend(OrderedTable:new(
-    "type",  {0x00, 2},
-    "id",    {0x02, 2},
-    "words", {0x04, Array, 2, 2}
-))
+local EasyChatSentence = Mirror:struct({
+    u16, "type",
+    u16, "id",
+    array(2, u16), "words",
+})
 
-local MailIconData = Mirror:extend(OrderedTable:new(
-    "asStruct",    {0x00, 2},
-    "spriteIndex", {0x00, 0, 0, 12},
-    "palIndex",    {0x00, 0, 12, 4},
+local MailIconData = Mirror:struct({
+    union({
+        u16, "asValue",
+        bits(0, 12), "spriteIndex",
+        bits(12, 16), "palIndex"
+    })
+})
 
-    "asValue",     {0x02, 2}
-))
+local Mail = Mirror:struct({
+    u32, "trainerId",
+    u8, "trainerGender",
+    u8, "language",
+    u8, "gameVersion",
+    u8, "mailType",
+    array(8, u16), "trainerName",
+    array(3, MailIconData), "iconData",
+    u16, "platExclusiveFormIcons",
+    array(3, EasyChatSentence), "sentences",
+})
 
-local Mail = Mirror:extend(OrderedTable:new(
-    "trainerId",              {0x00, 4},
-    "trainerGender",          {0x04, 1},
-    "language",               {0x05, 1},
-    "gameVersion",            {0x06, 1},
-    "mailType",               {0x07, 1},
-    "trainerName",            {0x08, Array, 8, 2}, 
-    "iconData",               {0x18, MailIconData},
-    "platExclusiveFormIcons", {MailIconData.SIZE + 0x18, 2},
-    "sentences",              {MailIconData.SIZE + 0x1a, Array, 3, EasyChatSentence}
-))
+return {
+    Mail = Mail,
+}

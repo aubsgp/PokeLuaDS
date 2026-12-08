@@ -1,19 +1,81 @@
-local Mirror = require("LuaDS.Mirror")
-local OrderedTable = require("LuaDS.OrderedTable")
+-- https://github.com/pret/pokeplatinum/blob/main/include/savedata.h
 
-local SaveData = Mirror:extend(OrderedTable:new(
-    "backupExists",     {0x00, 1},
-    "dataExists",       {0x01, 1},
-    "isNewGameData",    {0x02, 1},
-    "fullSaveRequired", {0x03, 1},
-    "loadCheckStatus",  {0x04, 4},
-    "body",             {0x08, SaveDataBody},
-    "globalCounter",    {SaveDataBody.SIZE + 0x08, 4},
-    "blockCounters",    {SaveDataBody.SIZE + 0x0C, Array, 2, 4},
-    "blockOffsets",     {
-    "pageInfo",         {
-    "blockInfo",        {
-    "state",            {
-    "sectorSwitch",     {
-    "sectorCounter",    {
-))
+local Mirror = require("LuaDS.Mirror").Mirror
+local T = require("LuaDS.Primitives")
+local u8, u16, u32, s8, s16, s32, BOOL, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.BOOL, T._array, T._bits, T._union
+local ptr = u32
+local int = s32
+
+local BoxPokemon = require("PokeLuaDS.Pokemon").BoxPokemon
+
+local SaveBlockFooter = Mirror:struct({
+    u32, "saveCounter",
+    u32, "blockCounter",
+    u32, "size",
+    u32, "signature",
+    u8, "saveBlockID",
+    u16, "checksum",
+})
+
+local SaveBlockInfo = Mirror:struct({
+    u8, "saveBlockID",
+    u8, "sectorStartPos",
+    u8, "sectorsInUse",
+    u32, "offset",
+    u32, "size",
+})
+
+local SavePageInfo = Mirror:struct({
+    int, "pageID",
+    u32, "size",
+    u32, "location",
+    u16, "checksum",
+    u16, "blockID",
+})
+
+local SaveDataBody = Mirror:struct({
+    array(0x1000 * 32, u8), "data",
+})
+
+local SaveDataState = Mirror:struct({
+    BOOL, "fullSaveMode",
+    int, "startBlock",
+    int, "currentBlock",
+    int, "endBlock",
+    u32, "lockID",
+    int, "mainSequence",
+    u32, "globalCounterBakcup",
+    array(2, u32), "blockCounterBackup",
+    BOOL, "locked",
+})
+
+local SaveData = Mirror:struct({
+    BOOL, "backupExists",
+    BOOL, "dataExists",
+    BOOL, "isNewGameData",
+    BOOL, "fullSaveRequired",
+    u32, "loadCheckStatus",
+    SaveDataBody, "body",
+    u32, "globalCounter",
+    array(2, u32), "blockCounters",
+    array(2, u8), "blockOffsets",
+    array(38, SavePageInfo), "pageInfo",
+    array(2, SaveBlockInfo), "blockInfo",
+    SaveDataState, "state",
+    int, "sectorSwitch",
+    u32, "sectorCounter",
+})
+
+-- https://github.com/pret/pokeplatinum/blob/main/include/pc_boxes.h
+local PCBoxes = Mirror:struct({
+    u32, "currentBoxID",
+    array(18, array(30, BoxPokemon)), "boxMons",
+    array(18, array(20, u16)),        "names",
+    array(18, u8),                    "wallpapers",
+    u8, "unlockedWallpapers",
+})
+
+return {
+    PCBoxes = PCBoxes,
+    SaveData = SaveData,
+}

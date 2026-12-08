@@ -1,5 +1,4 @@
-local Data = require("LuaDS.Data")
-local Bitwise = require("LuaDS.Bitwise")
+local Data = require("LuaDS.Data").Data
 
 -- Gen 4 Pokemon character encoding table.
 -- Maps 2-byte encoded values to UTF-8 strings.
@@ -157,7 +156,7 @@ local ENCODING = {
     [0x1D0] = "@", [0x1D1] = "♪", [0x1D2] = "%",
     [0x1D3] = "☀", [0x1D4] = "☁", [0x1D5] = "☂", [0x1D6] = "☃",
     [0x1D7] = "😑", [0x1D8] = "☺", [0x1D9] = "☹", [0x1DA] = "😠",
-    [0x1DB] = "⤴", [0x1DC] = "⤵", [0x1DD] = "💤",
+    [0x1DB] = "⤴", [0x1DC] = "⤵", [0x1DD] = "💤", [0x1DE] = " ",
     [0x1DF] = "e",
 
     -- Special glyphs
@@ -166,6 +165,32 @@ local ENCODING = {
     [0x1EB] = "․", [0x1EC] = "‥",
 }
 setmetatable(ENCODING, {__index = function(t, k) return "?" end})
+
+local mod = 0xffffffff + 1
+local function add32(a, b)
+    return (a + b) % mod
+end
+
+local function mul32(a, b) -- 32-bit int multiplication without loss of precision due to double representation.
+    
+	local a_lo = a % 0x10000
+	local a_hi = (a - a_lo) / 0x10000
+	local b_lo = b % 0x10000
+	local b_hi = (b - b_lo) / 0x10000
+	local cross = (a_hi * b_lo + a_lo * b_hi) % 0x10000
+	return (a_lo * b_lo + cross * 0x10000) % mod -- At most 48 bits before the mod, which is below the 53-bit limit imposed by double's precision.
+end
+
+-- Since every LCG operation is just an affine map mod 2^32, we can just pre-compute the first 0x200 or so maps and get O(1) decryption. That's enough for Pokemon, at least.
+-- Note that this only helps with local reads, as local writes still require full decryption of the entire struct, since it requires computing a new checksum.
+local a = 0x41C64E6D
+local c = 0x6073
+local LCGTable = {[0] = {1, 0}}
+for i = 1, 0x200 do
+    local prev_a = LCGTable[i - 1][1]
+    local prev_c = LCGTable[i - 1][2]
+    LCGTable[i] = {mul32(prev_a, a), add32(mul32(a, prev_c), c)}
+end
 
 -- In Gen 4, strings encode as 16-bit sequences terminating in 0xFFFF. Note that the encoding is NOT UTF-16, but is instead specific to Pokemon.
 function Data:readstring(addr)
@@ -180,12 +205,12 @@ function Data:readstring(addr)
     local buffer_bits = 0
     while offset <= 20 and self:read(addr + offset, 2) ~= 0xFFFF do
         local char = self:read(addr + offset, 2)
-        buffer = buffer + Bitwise.lshift(char, buffer_bits)
+        buffer = buffer + bit.lshift(char, buffer_bits)
         buffer_bits = buffer_bits + (char_size == 9 and 15 or 16)
         while buffer_bits >= char_size do
             buffer_bits = buffer_bits - char_size
-            local char_val = Bitwise.band(buffer, (2 ^ char_size) - 1)
-            buffer = Bitwise.rshift(buffer, char_size)
+            local char_val = bit.band(buffer, (2 ^ char_size) - 1)
+            buffer = bit.rshift(buffer, char_size)
             if char_val == 0x1FF then
                 return ret
             end
@@ -213,32 +238,35 @@ function Data.encode_string(data)
     return str
 end
 
-function Data:shuffle_blocks(permutation, offset, block_size)
-    local ret = self:deep_copy()
+function Data:shuffle_blocks(permutation, offset, block_size, in_place)
+    local blocks = {}
     for i = 1, #permutation do
-        ret:writebyterange(offset + (i - 1) * block_size, self:readbyterange(offset + permutation[i] * block_size, block_size))
+        blocks[i] = self:readbyterange(offset + permutation[i] * block_size, block_size)
+    end
+    local ret = (not in_place and self:copy()) or self
+    for i = 1, #permutation do
+        ret:writebyterange(offset + (i - 1) * block_size, blocks[i])
     end
     return ret
 end
 
-function Data:unshuffle_blocks(permutation, offset, block_size)
-    local ret = self:deep_copy()
+function Data:unshuffle_blocks(permutation, offset, block_size, in_place)
+    local inverse = {}
     for i = 1, #permutation do
-        ret:writebyterange(offset + permutation[i] * block_size, self:readbyterange(offset + (i - 1) * block_size, block_size))
+        inverse[permutation[i] + 1] = i - 1
     end
-    return ret
+    return self:shuffle_blocks(inverse, offset, block_size, in_place)
 end
 
--- Creates and returns a new table which is the current table en/decrypted. 
 -- Is its own inverse, i.e. if you encrypt the same region using the same seed twice you get back the original version.
 -- Implementation of this and the next function is largely copied from Emi's versus link ersatz. See https://projectpokemon.org/home/docs/gen-4/pkm-structure-r65/ for further info.
-function Data:encrypt(seed, start_offset, end_offset)
+function Data:encrypt(seed, start_offset, end_offset, in_place)
 	local prng = seed;
 	-- Did you know Lua will coerce all literals to be at max 0xffffffff?
 	-- This means if you do `% 0x100000000` you're actually doing `% 0xffffffff`
 	-- This isn't a limitation of the math though, just the literal parsing
 	local mod = 0xffffffff + 1
-    local ret = self:deep_copy()
+    local ret = (not in_place and self:copy()) or self
 	for i = start_offset, end_offset-1, 2 do
 		-- Multiplying by 0x41C64E6D without losing precision
 		local next = (((0x41C6 * prng) % 0x100000) * 0x10000) % mod
@@ -246,13 +274,25 @@ function Data:encrypt(seed, start_offset, end_offset)
 		prng = (next + 0x6073) % mod
 
 		local v = self:read(i, 2)
-		v = Bitwise.bxor(v, Bitwise.rshift(prng, 16))
+		v = bit.bxor(v, bit.rshift(prng, 16))
         ret:write(i, 2, v)
 	end
 
     return ret
 end
 Data.decrypt = Data.encrypt -- alias for readability
+
+-- Reads a single entry without decrypting the whole table.
+function Data:read_encrypted(offset, seed, steps) -- assumed we're reading a 2-byte word
+    if not steps then
+        steps = (offset / 2) + 1
+    end
+
+    local a = LCGTable[steps][1]
+    local c = LCGTable[steps][2]
+    local key = bit.rshift(mul32(a, seed) + c, 16)
+    return bit.bxor(self:read(offset, 2), key)
+end
 
 function Data:checksum(start_offset, end_offset)
 	local sum = 0
@@ -269,4 +309,6 @@ function Data:checksum(start_offset, end_offset)
 	return sum
 end
 
-return Data
+return {
+    Data = Data,
+}

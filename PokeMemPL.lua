@@ -1,10 +1,10 @@
-local MemNode = require("LuaDS.MemNode")
+local MemNode = require("LuaDS.MemNode").MemNode
 
 local true_mem_base = MemNode:root(0x02000ba8)
 local base = true_mem_base:follow():offset(0x20):follow()
 
 local battlesystem = base:offset(0x417fc)
-local battlecontext = battlesystem:offset(0x30):follow(0)
+local battlecontext = battlesystem:offset(0x30):follow()
 local name = base:offset(0x7c)
 local map = base:offset(0x1294)
 

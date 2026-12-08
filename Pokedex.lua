@@ -1,5 +1,5 @@
 local SPECIES = {
-    {"None"},  -- 0 - placeholder
+    [0] = {"None"},  -- 0 - placeholder
     {"Bulbasaur"},  -- 1
     {"Ivysaur"},  -- 2
     {"Venusaur"},  -- 3
@@ -496,7 +496,7 @@ local SPECIES = {
 }
 
 local ABILITIES = {
-	"None", --0
+	[0] = "None", --0
 	"Stench", --1
 	"Drizzle", --2
 	"Speed Boost", --3
@@ -623,7 +623,7 @@ local ABILITIES = {
 }
 
 local MOVES = {
-    "None", --0
+    [0] = "None", --0
 	"Pound", --1
 	"Karate Chop", --2
 	"Double Slap", --3
@@ -1000,7 +1000,7 @@ local MOVES = {
 	"Fling", --374
 	"Psycho Shift", --375
 	"Trump Card", --376
-	"Aqua Cutter", --377
+	"Heal Block", --377
 	"Wring Out", --378
 	"Power Trick", --379
 	"Gastro Acid", --380
@@ -1094,7 +1094,7 @@ local MOVES = {
 }
 
 local ITEMS = {
-	"None", --0
+	[0] = "None", --0
 	"Master Ball", --1
 	"Ultra Ball", --2
 	"Great Ball", --3
