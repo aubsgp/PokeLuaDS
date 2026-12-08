@@ -4,14 +4,14 @@
 -- https://github.com/pret/pokeplatinum/blob/main/include/billboard.h
 -- https://github.com/ntrtwl/NitroSystem/blob/main/include/nnsys/g3d/kernel.h
 
-local Mirror = require("LuaDS.Mirror").Mirror
-local T = require("LuaDS.Primitives")
+local Mirror = require("deps.LuaDS.Mirror").Mirror
+local T = require("deps.LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, Fx32, bool, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.Fx32, T.bool, T._array, T._bits, T._union
 local ptr = u32
 local int = s32
 
-local NNSG3dRenderObj = require("LuaDS.NitroSystem").NNSG3dRenderObj
-local VecFx32 = require("LuaDS.VecFx32").VecFx32
+local NNSG3dRenderObj = require("deps.LuaDS.NitroSystem").NNSG3dRenderObj
+local VecFx32 = require("deps.LuaDS.VecFx32").VecFx32
 
 
 local BillboardGfxSequence = Mirror:struct({

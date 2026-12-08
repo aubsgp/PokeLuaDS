@@ -1,14 +1,14 @@
 -- https://github.com/pret/pokeplatinum/blob/main/include/struct_defs/pokemon.h
 
-local Error = require("LuaDS.Error").Error
-local Mirror = require("LuaDS.Mirror").Mirror
-local T = require("LuaDS.Primitives")
+local Error = require("deps.LuaDS.Error").Error
+local Mirror = require("deps.LuaDS.Mirror").Mirror
+local T = require("deps.LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, BOOL, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.BOOL, T._array, T._bits, T._union
 local ptr = u32
 local int = s32
 
-local Data = require("PokeLuaDS.PokeData").Data
-local Mail = require("PokeLuaDS.Mail").Mail
+local Data = require("deps.PokeLuaDS.PokeData").Data
+local Mail = require("deps.PokeLuaDS.Mail").Mail
 
 local Metadata = Mirror:struct({
     u32, "personality",

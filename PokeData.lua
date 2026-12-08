@@ -1,4 +1,4 @@
-local Data = require("LuaDS.Data").Data
+local Data = require("deps.LuaDS.Data").Data
 
 -- Gen 4 Pokemon character encoding table.
 -- Maps 2-byte encoded values to UTF-8 strings.

@@ -1,4 +1,4 @@
-local MemNode = require("LuaDS.MemNode").MemNode
+local MemNode = require("deps.LuaDS.MemNode").MemNode
 
 local true_mem_base = MemNode:root(0x02000ba8)
 local base = true_mem_base:follow():offset(0x20):follow()
