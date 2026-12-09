@@ -6,7 +6,7 @@
 
 local Mirror = require("deps.LuaDS.Mirror").Mirror
 local T = require("deps.LuaDS.Primitives")
-local u8, u16, u32, s8, s16, s32, Fx32, bool, array, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.Fx32, T.bool, T._array, T._bits, T._union
+local u8, u16, u32, s8, s16, s32, fx32, BOOL, array, matrix, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.fx32, T.BOOL, T.array, T.matrix, T.bits, T.union
 local ptr = u32
 local int = s32
 
@@ -42,7 +42,7 @@ local Billboard = Mirror:struct({
     ptr, "vramTransfer",
     u8, "state",
     u16, "animNum",
-    Fx32, "frameNum",
+    fx32, "frameNum",
     ptr, "next",
     ptr, "prev",
 })

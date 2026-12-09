@@ -1,3 +1,5 @@
+-- Global offsets mostly obtained by cloning pokeplat, building, and inspecting build/main.nef.
+
 local MemNode = require("deps.LuaDS.MemNode").MemNode
 
 local true_mem_base = MemNode:root(0x02000ba8)
@@ -21,6 +23,11 @@ local fieldsystem = actormanager:offset(0x128):follow()
 local camera = fieldsystem:offset(0x24):follow()
 local obstructions = base:offset(0x217a8)
 
+local sBillboardLists = MemNode:root(0x021c0774)
+local sBillboardListCount = MemNode:root(0x021c0778)
+
+local NNS_G3dGlb = MemNode:root(0x021c5a8c)
+
 return {
     base = base,
     
@@ -40,4 +47,9 @@ return {
     fieldsystem = fieldsystem,
     camera = camera,
     obstructions = obstructions,
+
+    sBillboardLists = sBillboardLists,
+    sBillboardListCount = sBillboardListCount,
+
+    NNS_G3dGlb = NNS_G3dGlb,
 }
