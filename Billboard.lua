@@ -4,14 +4,15 @@
 -- https://github.com/pret/pokeplatinum/blob/main/include/billboard.h
 -- https://github.com/ntrtwl/NitroSystem/blob/main/include/nnsys/g3d/kernel.h
 
+local Data = require("deps.LuaDS.Data").Data
+local MemNode = require("deps.LuaDS.MemNode").MemNode
 local Mirror = require("deps.LuaDS.Mirror").Mirror
+local NNSG3dRenderObj = require("deps.LuaDS.NitroSystem").NNSG3dRenderObj
+local VecFx32 = require("deps.LuaDS.VecFx32").VecFx32
 local T = require("deps.LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, fx32, BOOL, array, matrix, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.fx32, T.BOOL, T.array, T.matrix, T.bits, T.union
 local ptr = u32
 local int = s32
-
-local NNSG3dRenderObj = require("deps.LuaDS.NitroSystem").NNSG3dRenderObj
-local VecFx32 = require("deps.LuaDS.VecFx32").VecFx32
 
 
 local BillboardGfxSequence = Mirror:struct({
@@ -46,48 +47,39 @@ local Billboard = Mirror:struct({
     ptr, "next",
     ptr, "prev",
 })
+Billboard.cache = {}
 
 local BillboardList = Mirror:struct({
     u8, "active",
     u8, "draw",
     u8, "unused",
     u8, "redraw",
-    u32, "billboards",
-    u32, "capacity",
+    ptr, "billboards",
+    int, "capacity",
     Billboard, "sentinelData",
     ptr, "freeBillboards",
     int, "freeBillboardHead",
     ptr, "allocator",
     ptr, "BillboardListVRAMTransfer",
 })
-BillboardList.cache = {}
-
-function BillboardList.clear_cache()
-    BillboardList.cache = {}
-end
 
 local function get_next_or_prev(billboard, which) -- Intentionally not attached to Billboard so it can be "private"
-    local memnode = billboard._node and billboard._node:offset(billboard:offset_of(which)):follow()
+    local memnode = billboard:node_of(which)
     local addr = billboard[which]
-    if billboard._node then
-        memnode = billboard._node:offset(billboard:offset_of(which)):follow()
+    if memnode then
+        memnode = memnode:follow()
         addr = memnode:get_address()
         if not addr then
             return false
         end
     end
 
-    if BillboardList.cache[addr] then
-        return BillboardList.cache[addr]
-    end
-
-    local next_bb = (memnode and Billboard:from_node(memnode)) or Billboard:from_addr(addr)
-    if not next_bb then
+    local ret = (memnode and Billboard:from_node(memnode)) or Billboard:from_addr(addr)
+    if not ret then
         return false
     end
     
-    BillboardList.cache[addr] = next_bb
-    return next_bb
+    return ret
 end
 
 function Billboard:get_prev()

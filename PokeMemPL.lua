@@ -1,55 +1,34 @@
 -- Global offsets mostly obtained by cloning pokeplat, building, and inspecting build/main.nef.
 
 local MemNode = require("deps.LuaDS.MemNode").MemNode
+local PokeMem = require("deps.PokeLuaDS.PokeMem").PokeMem
 
-local true_mem_base = MemNode:root(0x02000ba8)
-local base = true_mem_base:follow():offset(0x20):follow()
 
-local battlesystem = base:offset(0x417fc)
-local battlecontext = battlesystem:offset(0x30):follow()
-local name = base:offset(0x7c)
-local map = base:offset(0x1294)
+PokeMem.base = MemNode:root(0x02000ba8):follow():offset(0x20):follow()
 
-local party = base:offset(0xb4)
-local box = base:offset(0xcf44)
-local battlemon = battlecontext:offset(0x2d40)
-local battle_parties = battlesystem:offset(0x68)
+PokeMem.battlesystem = PokeMem.base:offset(0x417fc)
+PokeMem.battlecontext = PokeMem.battlesystem:offset(0x30):follow()
+PokeMem.name = PokeMem.base:offset(0x7c)
+PokeMem.map = PokeMem.base:offset(0x1294)
 
-local actormanager = base:offset(0x23730)
-local player = actormanager:offset(0x124):follow()
-player:add_parent(actormanager, {0x14c}) -- Added as an additional check that must pass for us to trust any memory addresses.
+PokeMem.party = PokeMem.base:offset(0xb4)
+PokeMem.box = PokeMem.base:offset(0xcf44)
+PokeMem.battlemon = PokeMem.battlecontext:offset(0x2d40)
+PokeMem.battle_parties = PokeMem.battlesystem:offset(0x68)
 
-local fieldsystem = actormanager:offset(0x128):follow()
-local camera = fieldsystem:offset(0x24):follow()
-local obstructions = base:offset(0x217a8)
+PokeMem.actormanager = PokeMem.base:offset(0x23730)
+PokeMem.player = PokeMem.actormanager:offset(0x124):follow()
+PokeMem.player:add_parent(PokeMem.actormanager, {0x14c}) -- Added as an additional check that must pass for us to trust any memory addresses.
 
-local sBillboardLists = MemNode:root(0x021c0774)
-local sBillboardListCount = MemNode:root(0x021c0778)
+PokeMem.fieldsystem = PokeMem.actormanager:offset(0x128):follow()
+PokeMem.camera = PokeMem.fieldsystem:offset(0x24):follow()
+PokeMem.obstructions = PokeMem.base:offset(0x217a8)
 
-local NNS_G3dGlb = MemNode:root(0x021c5a8c)
+PokeMem.sBillboardLists = MemNode:root(0x021c0774)
+PokeMem.sBillboardListCount = MemNode:root(0x021c0778)
 
-return {
-    base = base,
-    
-    battlesystem = battlesystem,
-    battlecontext = battlecontext,
-    name = name,
-    map = map,
+PokeMem.scratch_base = MemNode:root(0x023c0000)
 
-    party = party,
-    box = box,
-    battlemon = battlemon,
-    battle_parties = battle_parties,
+PokeMem.NNS_G3dGlb = MemNode:root(0x021c5a8c)
 
-    actormanager = actormanager,
-    player = player,
-
-    fieldsystem = fieldsystem,
-    camera = camera,
-    obstructions = obstructions,
-
-    sBillboardLists = sBillboardLists,
-    sBillboardListCount = sBillboardListCount,
-
-    NNS_G3dGlb = NNS_G3dGlb,
-}
+return PokeMem
