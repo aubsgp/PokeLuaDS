@@ -1,4 +1,4 @@
-local Data = require("deps.LuaDS.Data").Data
+local Data = require("LuaDS.Data").Data
 
 -- Gen 4 Pokemon character encoding table.
 -- Maps 2-byte encoded values to UTF-8 strings.
@@ -192,8 +192,11 @@ for i = 1, 0x200 do
     LCGTable[i] = {mul32(prev_a, a), add32(mul32(a, prev_c), c)}
 end
 
+-- To keep things distinct from Data while still maintaining the ability to manipulate 
+local EncryptedData = Data:extend()
+
 -- In Gen 4, strings encode as 16-bit sequences terminating in 0xFFFF. Note that the encoding is NOT UTF-16, but is instead specific to Pokemon.
-function Data:readstring(addr)
+function EncryptedData:readstring(addr)
     local ret = {}
     local char_size = 16
     if self:read(addr, 2) == 0xF100 then
@@ -220,7 +223,7 @@ function Data:readstring(addr)
     end
     return ret
 end
-function Data.encode_string(data)
+function EncryptedData.encode_string(data)
     local str = ""
     if data then
         for _, val in ipairs(data) do
@@ -238,7 +241,7 @@ function Data.encode_string(data)
     return str
 end
 
-function Data:shuffle_blocks(permutation, offset, block_size, in_place)
+function EncryptedData:shuffle_blocks(permutation, offset, block_size, in_place)
     local blocks = {}
     for i = 1, #permutation do
         blocks[i] = self:readbyterange(offset + permutation[i] * block_size, block_size)
@@ -250,7 +253,7 @@ function Data:shuffle_blocks(permutation, offset, block_size, in_place)
     return ret
 end
 
-function Data:unshuffle_blocks(permutation, offset, block_size, in_place)
+function EncryptedData:unshuffle_blocks(permutation, offset, block_size, in_place)
     local inverse = {}
     for i = 1, #permutation do
         inverse[permutation[i] + 1] = i - 1
@@ -260,7 +263,7 @@ end
 
 -- Is its own inverse, i.e. if you encrypt the same region using the same seed twice you get back the original version.
 -- Implementation of this and the next function is largely copied from Emi's versus link ersatz. See https://projectpokemon.org/home/docs/gen-4/pkm-structure-r65/ for further info.
-function Data:encrypt(seed, start_offset, end_offset, in_place)
+function EncryptedData:encrypt(seed, start_offset, end_offset, in_place)
 	local prng = seed;
 	-- Did you know Lua will coerce all literals to be at max 0xffffffff?
 	-- This means if you do `% 0x100000000` you're actually doing `% 0xffffffff`
@@ -280,10 +283,10 @@ function Data:encrypt(seed, start_offset, end_offset, in_place)
 
     return ret
 end
-Data.decrypt = Data.encrypt -- alias for readability
+EncryptedData.decrypt = EncryptedData.encrypt -- alias for readability
 
 -- Reads a single entry without decrypting the whole table.
-function Data:read_encrypted(offset, seed, steps) -- assumed we're reading a 2-byte word
+function EncryptedData:read_encrypted(offset, seed, steps) -- assumed we're reading a 2-byte word
     if not steps then
         steps = (offset / 2) + 1
     end
@@ -294,7 +297,7 @@ function Data:read_encrypted(offset, seed, steps) -- assumed we're reading a 2-b
     return bit.bxor(self:read(offset, 2), key)
 end
 
-function Data:checksum(start_offset, end_offset)
+function EncryptedData:checksum(start_offset, end_offset)
 	local sum = 0
     if not start_offset then
         start_offset = 0
@@ -310,5 +313,5 @@ function Data:checksum(start_offset, end_offset)
 end
 
 return {
-    Data = Data,
+    EncryptedData = EncryptedData,
 }

@@ -4,12 +4,12 @@
 -- https://github.com/pret/pokeplatinum/blob/main/include/billboard.h
 -- https://github.com/ntrtwl/NitroSystem/blob/main/include/nnsys/g3d/kernel.h
 
-local Data = require("deps.LuaDS.Data").Data
-local MemNode = require("deps.LuaDS.MemNode").MemNode
-local Mirror = require("deps.LuaDS.Mirror").Mirror
-local NNSG3dRenderObj = require("deps.LuaDS.NitroSystem").NNSG3dRenderObj
-local VecFx32 = require("deps.LuaDS.VecFx32").VecFx32
-local T = require("deps.LuaDS.Primitives")
+local Data = require("LuaDS.Data").Data
+local MemNode = require("LuaDS.MemNode").MemNode
+local Mirror = require("LuaDS.Mirror").Mirror
+local NNSG3dRenderObj = require("LuaDS.NitroSystem").NNSG3dRenderObj
+local VecFx32 = require("LuaDS.VecFx32").VecFx32
+local T = require("LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, fx32, BOOL, array, matrix, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.fx32, T.BOOL, T.array, T.matrix, T.bits, T.union
 local ptr = u32
 local int = s32
@@ -20,6 +20,12 @@ local BillboardGfxSequence = Mirror:struct({
     ptr, "textureIdx",
     ptr, "plttIdx",
     u32, "seqCount",
+})
+
+local BillboardAnimState = Mirror:struct({
+    u16, "draw",
+    u16, "animNum",
+    fx32, "frameNum",
 })
 
 local Billboard = Mirror:struct({
@@ -41,9 +47,13 @@ local Billboard = Mirror:struct({
     u32, "plttKey",
     BillboardGfxSequence, "gfxSequence",
     ptr, "vramTransfer",
-    u8, "state",
-    u16, "animNum",
-    fx32, "frameNum",
+    union({
+        {0x00, BillboardAnimState}, "animState",
+
+        {0x00, u16}, "draw",
+        {0x02, u16}, "animNum",
+        {0x04, fx32}, "frameNum",
+    }),
     ptr, "next",
     ptr, "prev",
 })
@@ -91,6 +101,7 @@ function Billboard:get_next()
 end
 
 return {
+    BillboardAnimState = BillboardAnimState,
+    Billboard = Billboard,
     BillboardList = BillboardList,
-    Billboard = Billboard
 }

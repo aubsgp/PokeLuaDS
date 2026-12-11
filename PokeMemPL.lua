@@ -1,8 +1,8 @@
 -- Global offsets mostly obtained by cloning pokeplat, building, and inspecting build/main.nef.
 
-local MemNode = require("deps.LuaDS.MemNode").MemNode
-local PokeMem = require("deps.PokeLuaDS.PokeMem").PokeMem
+local MemNode = require("LuaDS.MemNode").MemNode
 
+local PokeMem = require("PokeLuaDS.PokeMem").PokeMem
 
 PokeMem.base = MemNode:root(0x02000ba8):follow():offset(0x20):follow()
 
@@ -31,4 +31,6 @@ PokeMem.scratch_base = MemNode:root(0x023c0000)
 
 PokeMem.NNS_G3dGlb = MemNode:root(0x021c5a8c)
 
-return PokeMem
+return {
+    PokeMem = PokeMem
+}

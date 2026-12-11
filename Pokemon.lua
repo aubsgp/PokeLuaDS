@@ -1,14 +1,39 @@
 -- https://github.com/pret/pokeplatinum/blob/main/include/struct_defs/pokemon.h
 
-local Error = require("deps.LuaDS.Error").Error
-local Mirror = require("deps.LuaDS.Mirror").Mirror
-local T = require("deps.LuaDS.Primitives")
+local Class = require("LuaDS.Class").Class
+local DataClass = require("LuaDS.Class").DataClass
+local Error = require("LuaDS.Error").Error
+local Mirror = require("LuaDS.Mirror").Mirror
+local T = require("LuaDS.Primitives")
 local u8, u16, u32, s8, s16, s32, fx32, BOOL, array, matrix, bits, union = T.u8, T.u16, T.u32, T.s8, T.s16, T.s32, T.fx32, T.BOOL, T.array, T.matrix, T.bits, T.union
 local ptr = u32
 local int = s32
 
-local Data = require("deps.PokeLuaDS.PokeData").Data
-local Mail = require("deps.PokeLuaDS.Mail").Mail
+local EncryptedData = require("PokeLuaDS.PokeData").EncryptedData
+local Mail = require("PokeLuaDS.Mail").Mail
+
+local EncryptedDataClass = DataClass:extend()
+function EncryptedDataClass:bytes(addr) -- addr can be a raw address or a MemNode.
+    if type(addr) == "number" then
+        return self:new(EncryptedData:bytes(memory.readbyterange(addr, self.SIZE)))
+    end
+
+    if not addr:get_address() then
+        return false
+    end
+    local instance = self:new(EncryptedData:bytes(memory.readbyterange(addr:get_address(), self.SIZE)))
+    instance._node = addr
+    return instance
+end
+function EncryptedDataClass:window(addr) -- similar here; see Window.
+    local instance = self:new(EncryptedData:window(addr, self.SIZE))
+    instance._node = instance._data._node
+    return instance
+end
+
+local EncryptedMirror = Class.deep_copy(Mirror)
+setmetatable(EncryptedMirror, nil)
+setmetatable(EncryptedMirror, EncryptedDataClass)
 
 local Metadata = Mirror:struct({
     u32, "personality",
@@ -21,7 +46,7 @@ local Metadata = Mirror:struct({
     u16, "checksum",
 })
 
-local BoxPokemon = Mirror:struct({
+local BoxPokemon = EncryptedMirror:struct({
     Metadata, "metadata",
 
     -- Block A
@@ -35,6 +60,7 @@ local BoxPokemon = Mirror:struct({
     u8, "originLanguage",
     union({
         {0x00, array(6, u8)}, "evs",
+
         {0x00, u8}, "hpEV",
         {0x01, u8}, "atkEV",
         {0x02, u8}, "defEV",
@@ -44,6 +70,7 @@ local BoxPokemon = Mirror:struct({
     }),
     union({
         {0x00, array(6, u8)}, "contestStats",
+
         {0x00, u8}, "cool",
         {0x01, u8}, "beauty",
         {0x02, u8}, "cute",
@@ -59,6 +86,7 @@ local BoxPokemon = Mirror:struct({
     array(4, u8), "movePPUps",
     union({
         u32, "ivs",
+
         bits(0, 5),   "hpIV",
         bits(5, 10),  "atkIV",
         bits(10, 15), "defIV",
@@ -71,6 +99,7 @@ local BoxPokemon = Mirror:struct({
     u32, "ribbonsGBA",
     union({
         u8, "genderForm",
+
         bits(0),    "fatefulEncounter",
         bits(1, 3), "gender",
         bits(3, 8), "form",
@@ -100,6 +129,7 @@ local BoxPokemon = Mirror:struct({
     u8, "pokeball",
     union({
         u8, "metLevelOTGender",
+        
         bits(0, 7), "metLevel",
         bits(7, 8), "otGender",
     }),
@@ -169,7 +199,7 @@ local BallSeal = Mirror:struct({
 local BallCapsule = Mirror:struct({
     array(8, BallSeal), "seals",
 })
-local PartyPokemon = Mirror:struct({
+local PartyPokemon = EncryptedMirror:struct({
     BoxPokemon, "boxPokemon",
     u32, "status",
     u8, "level",
